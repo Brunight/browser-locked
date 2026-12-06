@@ -59,6 +59,7 @@ Everything is optional.
 | --- | --- | --- |
 | `vault_dir` | `~/.local/share/browser-locked` | Vaults go in `<vault_dir>/<browser, lowercased>/<Name>.vault` |
 | `browser_flags` | none | Extra flags for every launch, separated by spaces |
+| `<browser>.flags` | none | Extra flags for that browser only, added after `browser_flags`, e.g. `chromium.flags = --force-device-scale-factor=1.1` |
 | `<browser>.command` | `<browser>` | Command to run, e.g. `chromium.command = flatpak run org.chromium.Chromium` |
 | `dialog` | `auto` | Password prompt: `auto`, `kdialog`, `zenity` or `tty` |
 | `password_tries` | `3` | Wrong passwords allowed per launch |

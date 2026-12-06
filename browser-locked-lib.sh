@@ -86,7 +86,8 @@ load_settings() {
   key=${1,,}
   vault_dir=$(expand_path "$(conf_get vault_dir "~/.local/share/browser-locked")")
   read -ra browser_cmd   <<< "$(conf_get "$key.command" "$key")"
-  read -ra browser_flags <<< "$(conf_get browser_flags)"
+  # Global flags first, then the browser's own, so a browser can override a global flag.
+  read -ra browser_flags <<< "$(conf_get browser_flags) $(conf_get "$key.flags")"
   conf_int password_tries      password_tries 3
   conf_int lock_check_interval lock_check_interval 2
   conf_int lock_idle_checks    lock_idle_checks 3

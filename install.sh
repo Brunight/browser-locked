@@ -48,6 +48,9 @@ browser_flags =
 # chromium.command = chromium-browser
 # chromium.command = flatpak run org.chromium.Chromium
 
+# Extra flags for one browser only, added after browser_flags:
+# chromium.flags = --force-device-scale-factor=1.1
+
 # Password prompt: auto, kdialog, zenity or tty
 # dialog = auto
 
