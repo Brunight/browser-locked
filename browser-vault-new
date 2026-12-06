@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Create an encrypted vault for a browser profile, moving an existing profile in if there is one.
+# usage: browser-vault-new <browser> <ProfileName>
+#
+# Creates   <vault_dir>/<browser>/<ProfileName>.vault (vault_dir comes from the config)
+# If        <vault_dir>/<browser>/<ProfileName> exists, copies it into
+#           the vault, verifies the copy, and renames the original to <ProfileName>.UNENCRYPTED-old
+#           (delete that yourself once the locked profile works).
+# Recovery key is written to $XDG_RUNTIME_DIR/<browser>-<ProfileName>-RECOVERY-KEY.txt (RAM only).
+set -euo pipefail
+source "$(dirname "$(readlink -f "$0")")/browser-locked-lib.sh"
+
+[[ $# -eq 2 ]] || die "usage: browser-vault-new <browser> <ProfileName>"
+load_settings "$1"
+name=$2
+check_profile_name "$name"
+
+base="$vault_dir/$key"
+cipher="$base/$name.vault"
+plain="$base/$name"
+rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mnt="$rt/$key-$name"
+keyfile="$rt/$key-$name-RECOVERY-KEY.txt"
+
+[[ -e "$cipher" ]] && die "vault already exists: $cipher"
+if [[ -d "$plain" ]] && pgrep -u "$(id -u)" -f -- "--user-data-dir=$plain( |/?\$)" >/dev/null; then
+  die "close the $key $name profile first"
+fi
+
+read -rsp "New password for $key $name: " pw; echo
+read -rsp "Repeat password: " pw2; echo
+[[ "$pw" == "$pw2" ]] || die "passwords don't match"
+unset pw2
+
+mkdir -p "$cipher"
+( umask 077; printf '%s' "$pw" | gocryptfs -init "$cipher" > "$keyfile" )
+echo "vault created: $cipher"
+echo "recovery key:  $keyfile  (save it in a password manager, then delete it)"
+
+if [[ -d "$plain" ]]; then
+  mkdir -p "$mnt"; chmod 700 "$mnt"
+  printf '%s' "$pw" | gocryptfs -q "$cipher" "$mnt"
+  trap 'fuse_unmount "$mnt" 2>/dev/null; chmod 500 "$mnt"' EXIT
+  echo "copying existing profile ($(du -sh "$plain" | cut -f1))..."
+  rsync -aHAX "$plain/" "$mnt/"
+  diff -rq --no-dereference "$plain" "$mnt" >/dev/null || die "copy differs from original; original left in place"
+  mv "$plain" "$plain.UNENCRYPTED-old"
+  echo "profile moved in; original kept at $plain.UNENCRYPTED-old"
+fi
+unset pw
+
+command -v "${browser_cmd[0]}" >/dev/null ||
+  echo "note: there's no \"${browser_cmd[0]}\" command; add \"$key.command = <command>\" to $conf"
+echo
+echo "Launch with:  browser-locked $key $name"
