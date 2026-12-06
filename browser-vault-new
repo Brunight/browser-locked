@@ -51,5 +51,58 @@ unset pw
 
 command -v "${browser_cmd[0]}" >/dev/null ||
   echo "note: there's no \"${browser_cmd[0]}\" command; add \"$key.command = <command>\" to $conf"
+
+# Optional .desktop launcher, so the locked profile shows up in the app menu.
+# Quote one Exec argument per the Desktop Entry spec.
+desktop_quote() {
+  local s=${1//\\/\\\\}; s=${s//\"/\\\"}; s=${s//\`/\\\`}; s=${s//\$/\\\$}; s=${s//%/%%}
+  printf '"%s"' "$s"
+}
+# The icon of the browser's own .desktop entry, if one runs the same command.
+browser_icon() {
+  local cmd dir f exec_cmd
+  cmd=$(basename "${browser_cmd[0]}")
+  for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+    for f in "$dir"/applications/*.desktop; do
+      [[ -f "$f" ]] || continue
+      exec_cmd=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | awk '{print $1}')
+      if [[ "$(basename "$exec_cmd")" == "$cmd" ]]; then
+        sed -n 's/^Icon=//p' "$f" | head -n 1; return
+      fi
+    done
+  done
+  echo web-browser
+}
+
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+desktop="$apps/browser-locked-$key-$name.desktop"
 echo
-echo "Launch with:  browser-locked $key $name"
+read -rp "Create a .desktop launcher for it? [Y/n] " answer || answer=n
+if [[ "${answer,,}" != n* ]]; then
+  if [[ -e "$desktop" ]]; then
+    echo "already exists, left as is: $desktop"
+  else
+    launcher=$(command -v browser-locked || echo "$(dirname "$(readlink -f "$0")")/browser-locked")
+    mkdir -p "$apps"
+    cat > "$desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=${key^} – $name
+GenericName=Web Browser
+Comment=${key^} profile "$name", unlocked only while it's open
+Exec=$(desktop_quote "$launcher") $(desktop_quote "$key") $(desktop_quote "$name") %U
+Icon=$(browser_icon)
+Terminal=false
+StartupNotify=true
+StartupWMClass=${key}_$name
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+DESKTOP
+    command -v update-desktop-database >/dev/null && update-desktop-database -q "$apps" || true
+    echo "launcher created: $desktop"
+  fi
+fi
+
+echo
+echo "Launch with:  browser-locked $key $(printf %q "$name")"

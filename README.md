@@ -40,11 +40,13 @@ browser-vault-new chromium Work   # create a vault (moves an existing profile in
 browser-locked chromium Work      # ask for the password, unlock, launch, lock on exit
 ```
 
-Point the profile's `.desktop` entry at the launcher (`~` isn't expanded there, so use the
-full path if `~/.local/bin` isn't on the session's `PATH`):
+`browser-vault-new` asks whether to create a launcher (`Y/n`). It writes
+`~/.local/share/applications/browser-locked-<browser>-<Name>.desktop` with the browser's icon,
+and leaves an existing file alone. To use your own `.desktop` entry instead, point it at
+the launcher:
 
 ```ini
-Exec=browser-locked chromium Work %U
+Exec=/home/you/.local/bin/browser-locked chromium Work %U
 StartupWMClass=chromium_Work
 ```
 
