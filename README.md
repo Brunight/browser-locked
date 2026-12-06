@@ -92,3 +92,7 @@ whichever is installed, and falls back to the terminal.
 ```bash
 gocryptfs -passwd <vault_dir>/<browser>/<Name>.vault
 ```
+
+## License
+
+[MIT](LICENSE)
